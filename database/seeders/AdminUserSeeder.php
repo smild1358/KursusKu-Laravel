@@ -51,7 +51,7 @@ class AdminUserSeeder extends Seeder
                 'email' => 'operator@kursusku.test',
                 'attributes' => [
                     'name'        => 'Operator Akademik KursusKu',
-                    'username'    => 'User',
+                    'username'    => 'user',
                     'password'    => Hash::make('User123!'),
                     'role'        => 'operator',
                     'status'      => 'aktif',
