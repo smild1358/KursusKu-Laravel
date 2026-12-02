@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Web Routes — KursusKu Laravel Platform
 |--------------------------------------------------------------------------
-| Seluruh rute utama beranda, pendaftaran, katalog & enrollment, serta
-| autentikasi & manajemen profil administrator/operator KursusKu.
+| Seluruh rute utama beranda, pendaftaran publik, katalog & enrollment, serta
+| autentikasi & manajemen profil (Admin, Operator, maupun Pengguna Umum).
 */
 
 // ==========================================
@@ -23,8 +23,11 @@ Route::get('/', function () {
     return view('welcome', compact('courses'));
 })->name('home');
 
+// Halaman Pendaftaran Publik (Dapat dibuka tanpa login)
 Route::get('/registration', function () {
-    return view('registration');
+    $courses = Course::orderBy('name')->get();
+
+    return view('registration', compact('courses'));
 })->name('registration');
 
 Route::post('/enrollment/preview', [EnrollmentController::class, 'preview'])

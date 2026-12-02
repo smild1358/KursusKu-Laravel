@@ -57,7 +57,31 @@ class User extends Authenticatable
      */
     public function isAdmin(): bool
     {
-        return strtolower((string) $this->role) === 'admin';
+        return strtolower(trim((string) $this->role)) === 'admin';
+    }
+
+    /**
+     * Mengecek apakah akun pengguna memiliki peran (role) Operator.
+     */
+    public function isOperator(): bool
+    {
+        return strtolower(trim((string) $this->role)) === 'operator';
+    }
+
+    /**
+     * Mengecek apakah akun pengguna termasuk staf internal (Admin atau Operator).
+     */
+    public function isStaff(): bool
+    {
+        return $this->isAdmin() || $this->isOperator();
+    }
+
+    /**
+     * Mengecek apakah akun pengguna merupakan pengguna umum (selain Admin & Operator).
+     */
+    public function isGeneral(): bool
+    {
+        return ! $this->isStaff();
     }
 
     /**
@@ -65,6 +89,40 @@ class User extends Authenticatable
      */
     public function isActive(): bool
     {
-        return strtolower((string) $this->status) === 'aktif';
+        return in_array(strtolower(trim((string) $this->status)), ['aktif', 'active'], true);
+    }
+
+    /**
+     * Mengembalikan label peran yang rapi untuk kebutuhan tampilan UI.
+     */
+    public function roleLabel(): string
+    {
+        if ($this->isAdmin()) {
+            return 'Administrator';
+        }
+
+        if ($this->isOperator()) {
+            return 'Operator';
+        }
+
+        $cleanRole = trim((string) $this->role);
+
+        return $cleanRole !== '' ? ucfirst(strtolower($cleanRole)) : 'Umum';
+    }
+
+    /**
+     * Mengembalikan kelas utility warna badge peran yang serasi dengan tema Teal/Slate KursusKu.
+     */
+    public function roleBadgeClasses(): string
+    {
+        if ($this->isAdmin()) {
+            return 'bg-teal-900 text-teal-100 border border-teal-700';
+        }
+
+        if ($this->isOperator()) {
+            return 'bg-teal-50 text-teal-800 border border-teal-200';
+        }
+
+        return 'bg-slate-100 text-slate-700 border border-slate-200';
     }
 }

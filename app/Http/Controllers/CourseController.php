@@ -9,9 +9,38 @@ use App\Models\Enrollment;
 use App\Models\Participant;
 use App\Models\Registration;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class CourseController extends Controller
 {
+    /**
+     * Memverifikasi hak akses staf (Admin atau Operator) serta syarat khusus Admin.
+     */
+    private function authorizeStaff(bool $requireAdmin = false): void
+    {
+        $user = Auth::user();
+
+        abort_if(
+            ! $user || ! $user->isActive(),
+            403,
+            'Akses ditolak: akun tidak aktif atau belum terautentikasi.'
+        );
+
+        if ($requireAdmin) {
+            abort_unless(
+                $user->isAdmin(),
+                403,
+                'Akses ditolak: tindakan ini hanya diizinkan untuk Role Admin.'
+            );
+        } else {
+            abort_unless(
+                $user->isStaff(),
+                403,
+                'Akses ditolak: halaman ini khusus untuk staf Admin atau Operator.'
+            );
+        }
+    }
+
     // Menampilkan halaman utama (Landing Page)
     public function home()
     {
@@ -23,6 +52,8 @@ class CourseController extends Controller
     // Menampilkan daftar data Kursus (Modul Pertemuan 13 - Search, Filter Status, Pagination & Partial Ajax)
     public function index(Request $request)
     {
+        $this->authorizeStaff(false);
+
         $search = trim((string) $request->query('q'));
         $status = trim((string) $request->query('status'));
         $allowedStatuses = ['open', 'closed', 'draft'];
@@ -54,18 +85,31 @@ class CourseController extends Controller
             'total_enrollments'  => Enrollment::count(),
         ];
 
-        return view('courses.index', compact('courses', 'search', 'status', 'stats'));
+        $currentUser = Auth::user();
+        $accessSummary = [
+            'role'          => strtolower((string) $currentUser->role),
+            'is_admin'      => $currentUser->isAdmin(),
+            'is_operator'   => $currentUser->isOperator(),
+            'can_delete'    => $currentUser->isAdmin(),
+            'can_manage_ui' => $currentUser->isStaff(),
+        ];
+
+        return view('courses.index', compact('courses', 'search', 'status', 'stats', 'accessSummary'));
     }
 
     // Menampilkan form tambah Course baru
     public function create()
     {
+        $this->authorizeStaff(false);
+
         return view('courses.create');
     }
 
     // Menyimpan data Course baru dengan Form Request
     public function store(StoreCourseRequest $request)
     {
+        $this->authorizeStaff(false);
+
         Course::create($request->validated());
 
         return redirect()->route('courses.index')
@@ -75,27 +119,37 @@ class CourseController extends Controller
     // Menampilkan detail Course (Route Model Binding)
     public function show(Course $course)
     {
-        return view('courses.show', compact('course'));
+        $this->authorizeStaff(false);
+
+        $canDeleteCourse = Auth::user()?->isAdmin() ?? false;
+
+        return view('courses.show', compact('course', 'canDeleteCourse'));
     }
 
     // Menampilkan form edit Course
     public function edit(Course $course)
     {
+        $this->authorizeStaff(false);
+
         return view('courses.edit', compact('course'));
     }
 
     // Mengupdate Course menggunakan Form Request & Route Model Binding
     public function update(UpdateCourseRequest $request, Course $course)
     {
+        $this->authorizeStaff(false);
+
         $course->update($request->validated());
 
         return redirect()->route('courses.index')
             ->with('success', 'Data kursus berhasil diperbarui!');
     }
 
-    // Menghapus Course (Route Model Binding)
+    // Menghapus Course (Route Model Binding — Khusus Admin)
     public function destroy(Course $course)
     {
+        $this->authorizeStaff(true);
+
         $course->delete();
 
         return redirect()->route('courses.index')
@@ -108,6 +162,8 @@ class CourseController extends Controller
 
     public function listData()
     {
+        $this->authorizeStaff(false);
+
         $registrations = Registration::latest()->get();
 
         return view('registrations.index', compact('registrations'));
@@ -139,6 +195,8 @@ class CourseController extends Controller
 
     public function showRegistration($id)
     {
+        $this->authorizeStaff(false);
+
         $registration = Registration::findOrFail($id);
 
         return view('registrations.show', compact('registration'));
@@ -146,6 +204,8 @@ class CourseController extends Controller
 
     public function editRegistration($id)
     {
+        $this->authorizeStaff(false);
+
         $registration = Registration::findOrFail($id);
 
         return view('registrations.edit', compact('registration'));
@@ -153,6 +213,8 @@ class CourseController extends Controller
 
     public function updateRegistration(Request $request, $id)
     {
+        $this->authorizeStaff(false);
+
         $registration = Registration::findOrFail($id);
 
         $validated = $request->validate([
@@ -174,6 +236,8 @@ class CourseController extends Controller
 
     public function destroyRegistration($id)
     {
+        $this->authorizeStaff(true);
+
         $registration = Registration::findOrFail($id);
         $registration->delete();
 
